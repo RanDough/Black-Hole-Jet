@@ -98,4 +98,4 @@ print(
     f"(z < {section} mas): Power-law index k1 = {k1:.2f} +/- {k1r:.2f} \n\t\t W0 = {w01:.2f} \n"
     f"(z > {section} mas): Power-law index k2 = {k2:.2f} +/- {k2r:.2f} \n\t\t W0 = {w02:.2f}"
 )
-fig.savefig(f"Black Hole Jet/NGC 315 15 GHz VLBA Jet Collimation")
+fig.savefig(f"Black Hole Jet/Collimation.png")
