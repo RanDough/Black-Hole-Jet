@@ -49,15 +49,13 @@ section = 4.3
 z = (np.array(x_axis) - hdu.header["CRPIX1"]) * pixel
 params, pcov = curve_fit((lambda z,k,w0:w0*z**k),z[z <= section],W[z <= section],p0=(0.1,0.1))
 perr = np.sqrt(np.diag(pcov))
-k1 = params[0]
+k1,w01 = params
 k1r = perr[0]
-w01 = params[1]
 
 params, pcov = curve_fit(lambda z_val, k, w0: w0 * ((z_val / section) ** k),z[z >= section],W[z >= section],p0=(k1,1))
 perr = np.sqrt(np.diag(pcov))
-k2 = params[0]
+k2,w02 = params
 k2r = perr[0]
-w02 = params[1]
 
 
 
