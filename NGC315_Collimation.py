@@ -7,14 +7,22 @@ from astropy.io import fits
 from astropy import units as u
 from scipy.stats import norm
 from scipy.optimize import curve_fit
+from scipy import constants as c
 
-hdu = fits.open(r'Black Hole Jet/0055+300rot.fits')[0]
-data = hdu.data
+with fits.open('Black Hole Jet/Data/0055+300rot.fits') as hdul:
+    data = hdul[0].data.copy()
+    header = hdul[0].header.copy()
+    
+pixel = (header["CDELT2"] * u.deg).to(u.mas).value #Pixel Size
+bmaj = (header["BMAJ"] * u.deg).to(u.mas).value # Major Axis
+z = 0.01648 ## Redshfit
+H0 = 71
+Scale = c.c*z/(H0*(1+z)**2*206.265)/1000
+print(Scale)
 
-pixel = (hdu.header["CDELT2"] * u.deg).to(u.mas).value #Pixel Size
-bmaj = (hdu.header["BMAJ"] * u.deg).to(u.mas).value # Major Axis
 
-rms_n = (hdu.header["NOISE"])
+
+rms_n = (header["NOISE"])
 snr = rms_n * 5 ## Signal to Noise Cutoff
 
 sds = []
@@ -26,11 +34,11 @@ W = []
 def gaussian (x,mean,sd,weight):
     return weight* norm.pdf(x,mean,sd)
 
-i = hdu.header["CRPIX1"]
+i = header["CRPIX1"]+10 ## +10 to avoid the inner core region
 vert = data[:,i]
 ## Take vertical slice along the jet and calcilate their Standard deviation
 while max(vert) >= snr:
-    x = np.linspace(0, hdu.header["NAXIS1"] ,len(vert))
+    x = np.linspace(0, header["NAXIS1"] ,len(vert))
     initial_guess = (np.argmax(vert), 1 , max(vert) )
     params,pcov= curve_fit(gaussian, x, vert, p0=initial_guess,sigma=np.full_like(vert, rms_n) ) 
     sd= params[1]*pixel
@@ -43,16 +51,17 @@ while max(vert) >= snr:
     vert = data[:,i]
 
 ferr = np.multiply(serr, 2 * np.sqrt(2*np.log(2)))
-werr = np.std(W)/np.sqrt(len(W))
+werr = np.multiply(np.divide(fwhm,W),ferr)
 
-section = 4.3
-z = (np.array(x_axis) - hdu.header["CRPIX1"]) * pixel
-params, pcov = curve_fit((lambda z,k,w0:w0*z**k),z[z <= section],W[z <= section],p0=(0.1,0.1))
+section1 = 3.2
+section2 = 4.2  # Moment the SD plot changes
+z = (np.array(x_axis) - header["CRPIX1"]) * pixel
+params, pcov = curve_fit((lambda z,k,w0:w0*z**k),z[z <= section1],W[z <= section1],p0=(0.1,0.1),sigma=werr[z <= section1])
 perr = np.sqrt(np.diag(pcov))
 k1,w01 = params
 k1r = perr[0]
 
-params, pcov = curve_fit(lambda z_val, k, w0: w0 * ((z_val / section) ** k),z[z >= section],W[z >= section],p0=(k1,1))
+params, pcov = curve_fit(lambda z_val, k, w0: w0 * ((z_val / section2) ** k),z[z >= section2],W[z >= section2],p0=(0.1,W[z >= section2][0]),sigma=werr[z >= section2])
 perr = np.sqrt(np.diag(pcov))
 k2,w02 = params
 k2r = perr[0]
@@ -70,22 +79,25 @@ ax1.errorbar(z,sds, yerr=serr)
 ax1.set_title('Core Distance vs. Standard Deviation')
 ax1.set_xlabel('Core Distance (mas)')
 ax1.set_ylabel('Standard Deviation (mas) ')
-ax1.axvline(section, linestyle='--', color='grey', label=f'Collimation Break ({section}mas)')
+ax1.axvline(section1, linestyle='--', color='grey', label=f'Collimation Break')
+ax1.axvline(section2, linestyle='--', color='grey')
 ax1.grid()
 
 ax2.errorbar(z ,fwhm, yerr=ferr)
 ax2.set_title('Core Distance vs. Observed FWHM')
 ax2.set_xlabel('Core Distance (mas)')
 ax2.set_ylabel('FWHM (mas) ')
-ax2.axvline(section, linestyle='--', color='grey', label=f'Collimation Break ({section}mas)')
+ax2.axvline(section1, linestyle='--', color='grey', label=f'Collimation Break')
+ax2.axvline(section2, linestyle='--', color='grey')
 ax2.set_yscale('log')
 ax2.set_xscale('log')
 ax2.grid()
     
 ax3.plot(z ,W,'x--', color='green')
-ax3.plot(z[z <= section] ,w01*z[z <= section]**k1, label=f'k={k1:.2f} +/- {k1r:.2f}', color ='orange')
-ax3.plot(z[z >= section] , w02 * ((z[z >= section] / section) ** k2), label=f'k={k2:.2f} +/- {k2r:.2f}', color='red')
-ax3.axvline(section, linestyle='--', color='grey', label=f'Collimation Break ({section}mas)')
+ax3.plot(z[z <= section1] ,w01*z[z <= section1]**k1, label=f'k={k1:.2f} +/- {k1r:.2f}', color ='orange')
+ax3.plot(z[z >= section2] , w02 * ((z[z >= section2] / section2) ** k2), label=f'k={k2:.2f} +/- {k2r:.2f}', color='red')
+ax3.axvline(section1, linestyle='--', color='grey', label=f'Collimation Break')
+ax3.axvline(section2, linestyle='--', color='grey')
 ax3.set_title('Z against W')
 ax3.set_xlabel('Core Distance (mas)')
 ax3.set_ylabel('Deconvolved Width W (mas)')
@@ -95,7 +107,7 @@ ax3.legend(fontsize=10)
 ax3.grid()
 
 print(
-    f"(z < {section} mas): Power-law index k1 = {k1:.2f} +/- {k1r:.2f} \n\t\t W0 = {w01:.2f} \n"
-    f"(z > {section} mas): Power-law index k2 = {k2:.2f} +/- {k2r:.2f} \n\t\t W0 = {w02:.2f}"
+    f"(z < {section1} mas, {(section1 * Scale):.2f} pc ): Power-law index k1 = {k1:.2f} +/- {k1r:.2f}, W0 = {w01:.2f} \n"
+    f"(z > {section2} mas, {(section2 * Scale):.2f} pc) : Power-law index k2 = {k2:.2f} +/- {k2r:.2f}, W0 = {w02:.2f}"
 )
 fig.savefig(f"Black Hole Jet/Collimation.png")
