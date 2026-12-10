@@ -32,7 +32,7 @@ This repository implements an end-to-end FITS analysis pipeline to extract trans
    * Converts projected angular distances (`mas`) into physical scales ($1\text{ mas} \approx 0.33\text{ pc}$ projected at $z_{\text{cosmo}} = 0.0165$)
 2. **SNR-Gated Transverse Gaussian Profiling (`scipy.optimize.curve_fit`):**
    * Steps downstream from the radio core (`CRPIX1`) along the jet spine while peak slice intensity exceeds a **$5\sigma_{\text{rms}}$** signal-to-noise threshold (truncating cleanly at $z \approx 6.15\text{ mas}$ before thermal noise degrades the fit).
-   * Fits 1D Gaussian profiles to each transverse slice to measure observed standard deviation ($\sigma$) and $\text{FWHM} = 2\sqrt{2\ln 2}\,\sigma$ with propagated $1\sigma$ parameter uncertainties.
+   * Fits 1D Gaussian profiles to each transverse slice to measure observed standard deviation ($\sigma$) and $\text{FWHM} = 2\sqrt{2\ln 2}\ \sigma$ with propagated $1\sigma$ parameter uncertainties.
 3. **Beam Deconvolution & Resolution Filtering:**
    * Removes finite restoring-beam convolution in quadrature to recover the intrinsic jet width:
 
